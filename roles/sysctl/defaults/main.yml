@@ -1,0 +1,11 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# Every variable is described in meta/argument_specs.yml, which Ansible checks
+# before the role runs; `ansible-doc --type role adnoctem.utils.sysctl`
+# prints it.
+
+sysctl_parameters: {}
+sysctl_file: 90-ansible.conf
+sysctl_apply: true

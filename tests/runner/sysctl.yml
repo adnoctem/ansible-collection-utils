@@ -1,0 +1,62 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# The sysctl role with kernel-wide parameters, which the Molecule scenario
+# cannot set because its containers share the kernel with the Docker host.
+# `make test-runner` runs it twice and fails if the second run changes
+# anything.
+- name: Refuse to run anywhere but on a GitHub-hosted runner
+  ansible.builtin.import_playbook: guard.yml
+
+- name: Set kernel-wide parameters
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  become: true
+  tasks:
+    - name: Apply the sysctl role
+      ansible.builtin.include_role:
+        name: adnoctem.utils.sysctl
+      vars:
+        sysctl_parameters:
+          vm.swappiness: 10
+          fs.inotify.max_user_watches: 524288
+          net.ipv4.ip_forward: 1
+
+- name: Verify the kernel-wide parameters
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Read the running values
+      ansible.builtin.command:
+        cmd: sysctl --values vm.swappiness fs.inotify.max_user_watches net.ipv4.ip_forward
+      register: __runner_values
+      changed_when: false
+
+    - name: Check that the kernel runs with them
+      ansible.builtin.assert:
+        that:
+          - __runner_values.stdout_lines == ['10', '524288', '1']
+        quiet: true
+
+    # What systemd-sysctl does at boot, short of rebooting the runner.
+    - name: Restart systemd-sysctl as at boot
+      ansible.builtin.systemd_service:
+        name: systemd-sysctl.service
+        state: restarted
+      become: true
+      changed_when: false
+
+    - name: Read the values after systemd-sysctl applied the files
+      ansible.builtin.command:
+        cmd: sysctl --values vm.swappiness fs.inotify.max_user_watches net.ipv4.ip_forward
+      register: __runner_values_boot
+      changed_when: false
+
+    - name: Check that the file sets them at boot
+      ansible.builtin.assert:
+        that:
+          - __runner_values_boot.stdout_lines == ['10', '524288', '1']
+        quiet: true

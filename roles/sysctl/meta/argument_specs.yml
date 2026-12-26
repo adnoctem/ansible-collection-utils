@@ -1,0 +1,37 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+argument_specs:
+  main:
+    short_description: Set kernel parameters in a file of their own under /etc/sysctl.d and apply them
+    description:
+      - Writes the parameters into one file under /etc/sysctl.d, which systemd-sysctl applies at every boot, and applies
+        those whose running value differs at once.
+      - Supports Debian 13 and Ubuntu 24.04 and 26.04 with systemd, and stops with a message on any other system.
+      - Stops before writing anything when a parameter does not exist in the running kernel.
+    author:
+      - Ad Noctem Collective
+    options:
+      sysctl_parameters:
+        type: dict
+        default: {}
+        description:
+          - The parameters to set, by name, such as C(net.ipv4.ip_forward), with their values. A parameter that takes
+            several values, such as C(net.ipv4.tcp_rmem), takes them as one string separated by spaces.
+          - The role owns the file named by O(sysctl_file); a parameter removed from this dictionary is removed from the
+            file and keeps its running value until the next boot.
+          - With an empty dictionary the role removes the file.
+      sysctl_file:
+        type: str
+        default: 90-ansible.conf
+        description:
+          - The name of the file in /etc/sysctl.d. Files are read in lexical order and a later one overrides an earlier
+            one, so the default C(90-) prefix overrides the distribution's own files, which start with lower numbers.
+          - It must end in C(.conf) and contain no directory.
+      sysctl_apply:
+        type: bool
+        default: true
+        description:
+          - Apply the parameters whose running value differs from the file at once. With V(false) they take effect at
+            the next boot.

@@ -1,0 +1,21 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+galaxy_info:
+  author: Ad Noctem Collective
+  description: Set kernel parameters in a file of their own under /etc/sysctl.d and apply them
+  license: MIT
+  min_ansible_version: "2.21"
+  platforms:
+    - name: Debian
+      versions:
+        - trixie
+    - name: Ubuntu
+      versions:
+        - noble
+  galaxy_tags:
+    - sysctl
+    - kernel
+
+dependencies: []

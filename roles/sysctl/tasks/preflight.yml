@@ -1,0 +1,45 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+- name: Stop unless the host runs a supported release with systemd
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['service_mgr'] == 'systemd'
+      - ansible_facts['distribution_release'] in __sysctl_supported_releases.get(ansible_facts['distribution'], [])
+    fail_msg: >-
+      The sysctl role supports Debian 13 (trixie) and Ubuntu 24.04 (noble) and 26.04 (resolute) with systemd. This
+      host runs {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}
+      ({{ ansible_facts['distribution_release'] }}) with {{ ansible_facts['service_mgr'] }}.
+    quiet: true
+
+- name: Stop unless the file name is a plain .conf file name
+  ansible.builtin.assert:
+    that:
+      - sysctl_file is match('^[A-Za-z0-9][A-Za-z0-9._-]*\.conf$')
+    fail_msg: >-
+      sysctl_file must be a file name ending in .conf, without a directory: '{{ sysctl_file }}' is not.
+    quiet: true
+
+# A parameter is a file under /proc/sys, its name's dots replaced by slashes.
+# One that the running kernel does not have would be skipped with an error at
+# every boot, so the role stops before it writes the file.
+- name: Look up the parameters in the running kernel
+  ansible.builtin.stat:
+    path: /proc/sys/{{ item | replace('.', '/') }}
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  loop: "{{ sysctl_parameters.keys() | list }}"
+  register: __sysctl_lookup
+
+- name: Stop if the running kernel lacks a parameter
+  ansible.builtin.assert:
+    that:
+      - __sysctl_unknown | length == 0
+    fail_msg: >-
+      sysctl_parameters names parameters this host's kernel does not have: {{ __sysctl_unknown | join(', ') }}.
+      Nothing was written.
+    quiet: true
+  vars:
+    __sysctl_unknown: "{{ __sysctl_lookup.results | rejectattr('stat.exists') | map(attribute='item') | list }}"

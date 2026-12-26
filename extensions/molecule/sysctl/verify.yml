@@ -1,0 +1,87 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+- name: Verify
+  hosts: molecule
+  gather_facts: true
+  tasks:
+    - name: Read the parameter file
+      ansible.builtin.slurp:
+        src: /etc/sysctl.d/90-ansible.conf
+      register: __verify_file
+
+    - name: Read the running values
+      ansible.builtin.command:
+        cmd: sysctl --values net.ipv4.ip_forward net.ipv4.conf.all.rp_filter net.ipv4.tcp_rmem
+      register: __verify_running
+      changed_when: false
+
+    - name: Check that the file holds the parameters and the kernel runs with them
+      ansible.builtin.assert:
+        that:
+          - "'net.ipv4.ip_forward = 1' in __verify_lines"
+          - "'net.ipv4.conf.all.rp_filter = 2' in __verify_lines"
+          - "'net.ipv4.tcp_rmem = 4096 131072 6291456' in __verify_lines"
+          - __verify_running.stdout_lines | map('split') | map('join', ' ') | list == ['1', '2', '4096 131072 6291456']
+        quiet: true
+      vars:
+        __verify_lines: "{{ (__verify_file.content | b64decode).splitlines() }}"
+
+    # What systemd-sysctl does at boot: the file has to load without errors.
+    - name: Load every sysctl file as at boot
+      ansible.builtin.command:
+        cmd: sysctl --system
+      changed_when: false
+
+    - name: Apply the role with a parameter the kernel does not have
+      block:
+        - name: Apply the role with an unknown parameter
+          ansible.builtin.include_role:
+            name: adnoctem.utils.sysctl
+          vars:
+            sysctl_parameters:
+              net.ipv4.ip_forward: 0
+              net.ipv4.molecule_no_such_parameter: 1
+
+        - name: Fail because the role accepted the unknown parameter
+          ansible.builtin.fail:
+            msg: The role ran with a parameter the kernel does not have.
+      rescue:
+        - name: Read the parameter file after the failed run
+          ansible.builtin.slurp:
+            src: /etc/sysctl.d/90-ansible.conf
+          register: __verify_file_after
+
+        - name: Read the forwarding setting after the failed run
+          ansible.builtin.command:
+            cmd: sysctl --values net.ipv4.ip_forward
+          register: __verify_forward_after
+          changed_when: false
+
+        - name: Check that the role stopped, named the parameter and changed nothing
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task['name'] == 'Stop if the running kernel lacks a parameter'
+              - ansible_failed_result['msg'] is search('net.ipv4.molecule_no_such_parameter')
+              - __verify_file_after.content == __verify_file.content
+              - __verify_forward_after.stdout == '1'
+            quiet: true
+
+    - name: Apply the role with a file name that has a directory
+      block:
+        - name: Apply the role with a path as the file name
+          ansible.builtin.include_role:
+            name: adnoctem.utils.sysctl
+          vars:
+            sysctl_file: ../sysctl.conf
+
+        - name: Fail because the role accepted a path
+          ansible.builtin.fail:
+            msg: The role ran with a path as sysctl_file.
+      rescue:
+        - name: Check that the role stopped at the file name
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task['name'] == 'Stop unless the file name is a plain .conf file name'
+            quiet: true
