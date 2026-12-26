@@ -1,11 +1,11 @@
 ---
-namespace: fmjstudios
+namespace: adnoctem
 name: utils
 version: 0.0.1
 readme: README.md
 authors:
-  - Maximilian Gindorfer <info@fmj.dev>
-description: Ansible Collection for server utilities
+  - Maximilian Gindorfer <info@mvprowess.com>
+description: Ansible collection for system utilities
 license_file: "LICENSE"
 tags:
   - ubuntu
@@ -17,10 +17,10 @@ tags:
   - deps
   - upgrades
 dependencies: {}
-repository: http://example.com/repository
-documentation: http://docs.example.com
-homepage: https://fmj.dev
-issues: http://example.com/issue/tracker
+repository: https://github.com/adnoctem/ansible-collection-utils
+documentation: https://github.com/adnoctem/ansible-collection-utils
+homepage: https://github.com/adnoctem
+issues: https://github.com/adnoctem/ansible-collection-utils/issues
 build_ignore:
   - .gitignore
   - LICENSE

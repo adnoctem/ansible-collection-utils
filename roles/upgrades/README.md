@@ -40,4 +40,4 @@ Proprietary
 
 ## Author Information
 
-This role was created in 2023 by [Maximilian Gindorfer](https://fmj.dev).
+This role was created in 2023 by [Maximilian Gindorfer](https://github.com/mvprowess).
