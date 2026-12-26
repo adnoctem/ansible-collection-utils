@@ -1,0 +1,13 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+- name: Check that the host and the settings are supported
+  ansible.builtin.import_tasks: preflight.yml
+
+- name: Install and configure unattended-upgrades
+  ansible.builtin.import_tasks: configure.yml
+
+- name: Install the pending upgrades now
+  ansible.builtin.import_tasks: upgrade.yml
+  when: upgrades_upgrade_now

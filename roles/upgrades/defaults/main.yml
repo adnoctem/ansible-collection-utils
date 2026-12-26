@@ -1,0 +1,19 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# Every variable is described in meta/argument_specs.yml, which Ansible checks
+# before the role runs; `ansible-doc --type role adnoctem.utils.upgrades`
+# prints it.
+
+upgrades_unattended: true
+upgrades_origins_patterns: []
+upgrades_package_blocklist: []
+upgrades_remove_unused_dependencies: false
+upgrades_remove_unused_kernel_packages: true
+upgrades_reboot: false
+upgrades_reboot_time: "02:00"
+upgrades_reboot_with_users: true
+upgrades_mail: ""
+upgrades_mail_report: on-change
+upgrades_upgrade_now: false

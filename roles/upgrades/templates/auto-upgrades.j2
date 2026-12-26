@@ -1,0 +1,4 @@
+// {{ ansible_managed }}
+// Written by the adnoctem.utils.upgrades role from upgrades_unattended.
+APT::Periodic::Update-Package-Lists "{{ upgrades_unattended | ternary('1', '0') }}";
+APT::Periodic::Unattended-Upgrade "{{ upgrades_unattended | ternary('1', '0') }}";

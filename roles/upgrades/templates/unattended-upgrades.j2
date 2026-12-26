@@ -1,0 +1,29 @@
+// {{ ansible_managed }}
+// Written by the adnoctem.utils.upgrades role. It overrides
+// 50unattended-upgrades, which apt reads before it.
+{% if upgrades_origins_patterns | length > 0 %}
+
+// Replaces the archives of 50unattended-upgrades instead of adding to them.
+#clear Unattended-Upgrade::Allowed-Origins;
+#clear Unattended-Upgrade::Origins-Pattern;
+Unattended-Upgrade::Origins-Pattern {
+{% for pattern in upgrades_origins_patterns %}
+        {{ pattern | to_json }};
+{% endfor %}
+};
+{% endif %}
+
+#clear Unattended-Upgrade::Package-Blacklist;
+Unattended-Upgrade::Package-Blacklist {
+{% for package in upgrades_package_blocklist %}
+        {{ package | to_json }};
+{% endfor %}
+};
+
+Unattended-Upgrade::Remove-Unused-Dependencies "{{ upgrades_remove_unused_dependencies | lower }}";
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "{{ upgrades_remove_unused_kernel_packages | lower }}";
+Unattended-Upgrade::Automatic-Reboot "{{ upgrades_reboot | lower }}";
+Unattended-Upgrade::Automatic-Reboot-Time {{ upgrades_reboot_time | to_json }};
+Unattended-Upgrade::Automatic-Reboot-WithUsers "{{ upgrades_reboot_with_users | lower }}";
+Unattended-Upgrade::Mail {{ upgrades_mail | to_json }};
+Unattended-Upgrade::MailReport {{ upgrades_mail_report | to_json }};

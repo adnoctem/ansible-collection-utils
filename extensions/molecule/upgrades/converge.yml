@@ -1,0 +1,17 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+- name: Converge
+  hosts: molecule
+  gather_facts: true
+  become: true
+  tasks:
+    - name: Apply the upgrades role
+      ansible.builtin.include_role:
+        name: adnoctem.utils.upgrades
+      vars:
+        upgrades_package_blocklist:
+          - ^linux-image-
+        upgrades_mail: root@example.com
+        upgrades_upgrade_now: true

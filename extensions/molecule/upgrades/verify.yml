@@ -1,0 +1,117 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+- name: Verify
+  hosts: molecule
+  gather_facts: true
+  tasks:
+    - name: Read the settings apt resolves from all its files
+      ansible.builtin.command:
+        cmd: apt-config dump --format '%f=%v%n' {{ item }}
+      loop:
+        - APT::Periodic::Update-Package-Lists
+        - APT::Periodic::Unattended-Upgrade
+        - Unattended-Upgrade::Automatic-Reboot
+        - Unattended-Upgrade::Mail
+        - Unattended-Upgrade::Package-Blacklist
+      register: __verify_apt_config
+      changed_when: false
+
+    - name: Check that upgrades run daily, without a reboot, with the converge's settings
+      ansible.builtin.assert:
+        that:
+          - "'APT::Periodic::Update-Package-Lists=1' in __verify_settings"
+          - "'APT::Periodic::Unattended-Upgrade=1' in __verify_settings"
+          - "'Unattended-Upgrade::Automatic-Reboot=false' in __verify_settings"
+          - "'Unattended-Upgrade::Mail=root@example.com' in __verify_settings"
+          - "'Unattended-Upgrade::Package-Blacklist::=^linux-image-' in __verify_settings"
+        quiet: true
+      vars:
+        __verify_settings: "{{ __verify_apt_config.results | map(attribute='stdout_lines') | flatten }}"
+
+    - name: Read the state of the services
+      ansible.builtin.service_facts:
+
+    - name: Check that apt's daily timers are active and enabled
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['services'][item]['status'] == 'enabled'
+        quiet: true
+      loop:
+        - apt-daily.timer
+        - apt-daily-upgrade.timer
+      when: item in ansible_facts['services']
+
+    # service_facts reports services, not timers.
+    - name: Read the state of the timers # noqa: command-instead-of-module
+      ansible.builtin.command:
+        cmd: systemctl is-active apt-daily.timer apt-daily-upgrade.timer
+      register: __verify_timers
+      changed_when: false
+
+    - name: Check that both timers are running
+      ansible.builtin.assert:
+        that:
+          - __verify_timers.stdout_lines == ['active', 'active']
+        quiet: true
+
+    # unattended-upgrade reads the configuration as the timer would and
+    # decides what to install, without installing it.
+    - name: Run unattended-upgrade without installing anything
+      ansible.builtin.command:
+        cmd: unattended-upgrade --dry-run --debug
+      register: __verify_dry_run
+      changed_when: false
+
+    - name: Check that it found the distribution's archives
+      ansible.builtin.assert:
+        that:
+          - __verify_dry_run.stdout is search('Allowed origins are')
+          - __verify_dry_run.stdout is search('security', ignorecase=true)
+        quiet: true
+
+    - name: Apply the role with a reboot time that is not a time of day
+      block:
+        - name: Apply the role with an invalid reboot time
+          ansible.builtin.include_role:
+            name: adnoctem.utils.upgrades
+          vars:
+            upgrades_reboot: true
+            upgrades_reboot_time: "25:00"
+
+        - name: Fail because the role accepted the reboot time
+          ansible.builtin.fail:
+            msg: The role ran with 25:00 as the reboot time.
+      rescue:
+        - name: Read the reboot setting after the failed run
+          ansible.builtin.command:
+            cmd: apt-config dump --format '%v%n' Unattended-Upgrade::Automatic-Reboot
+          register: __verify_reboot_after
+          changed_when: false
+
+        - name: Check that the role stopped before turning the reboot on
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task['name'] == 'Stop unless the reboot time is a time of day'
+              - __verify_reboot_after.stdout == 'false'
+            quiet: true
+
+    - name: Apply the role with a blocklist entry that would break apt's syntax
+      block:
+        - name: Apply the role with a quote in a package pattern
+          ansible.builtin.include_role:
+            name: adnoctem.utils.upgrades
+          vars:
+            upgrades_package_blocklist:
+              - molecule"; Unattended-Upgrade::Automatic-Reboot "true
+
+        - name: Fail because the role accepted the pattern
+          ansible.builtin.fail:
+            msg: The role wrote a value that ends apt's quoting.
+      rescue:
+        - name: Check that the role stopped at the syntax check
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task['name'] == 'Stop if a value would break the apt configuration syntax'
+            quiet: true

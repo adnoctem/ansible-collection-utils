@@ -1,0 +1,81 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+argument_specs:
+  main:
+    short_description: Install security and package updates automatically with unattended-upgrades
+    description:
+      - Installs unattended-upgrades, turns the daily package list refresh and upgrade on or off, and writes its
+        settings into /etc/apt/apt.conf.d/52unattended-upgrades-ansible, which overrides the package's own
+        50unattended-upgrades without changing it.
+      - The host is never rebooted unless O(upgrades_reboot) is set.
+      - Supports Debian 13 and Ubuntu 24.04 and 26.04 with systemd, and stops with a message on any other system.
+    author:
+      - Ad Noctem Collective
+    options:
+      upgrades_unattended:
+        type: bool
+        default: true
+        description:
+          - Refresh the package lists and install the upgrades every day, through apt's C(apt-daily.timer) and
+            C(apt-daily-upgrade.timer). V(false) turns both off and leaves the package installed.
+      upgrades_origins_patterns:
+        type: list
+        elements: str
+        default: []
+        description:
+          - The archives upgrades are installed from, as C(Unattended-Upgrade::Origins-Pattern) entries such as
+            C(origin=Debian,codename=${distro_codename}-security,label=Debian-Security).
+          - With an empty list the distribution's defaults apply, which on Debian are the release and its security
+            archive and on Ubuntu the security archive. A non-empty list replaces them entirely.
+      upgrades_package_blocklist:
+        type: list
+        elements: str
+        default: []
+        description:
+          - Packages never upgraded automatically, as regular expressions matched against package names.
+      upgrades_remove_unused_dependencies:
+        type: bool
+        default: false
+        description:
+          - Remove every package that is no longer needed after an upgrade, also those that were unused before it.
+      upgrades_remove_unused_kernel_packages:
+        type: bool
+        default: true
+        description:
+          - Remove kernels that an upgrade replaced and that are no longer running.
+      upgrades_reboot:
+        type: bool
+        default: false
+        description:
+          - Reboot the host at O(upgrades_reboot_time) when an upgrade needs it, such as a new kernel. Off by default,
+            because a reboot interrupts every service on the host; without it, the upgrade waits for a reboot by hand.
+      upgrades_reboot_time:
+        type: str
+        default: "02:00"
+        description:
+          - The time of day, as C(HH:MM) in the host's time zone, of an automatic reboot.
+      upgrades_reboot_with_users:
+        type: bool
+        default: true
+        description:
+          - Reboot also when users are logged in. Has no effect unless O(upgrades_reboot) is set.
+      upgrades_mail:
+        type: str
+        default: ""
+        description:
+          - The address that receives a report of each run. Needs a working mail transfer agent on the host. Empty
+            sends no mail.
+      upgrades_mail_report:
+        type: str
+        choices: [always, only-on-error, on-change]
+        default: on-change
+        description:
+          - When a report is mailed to O(upgrades_mail).
+      upgrades_upgrade_now:
+        type: bool
+        default: false
+        description:
+          - Install all pending upgrades from every archive in the host's apt sources during the role run, as
+            C(apt-get upgrade --with-new-pkgs) does, without removing packages. It does not reboot.

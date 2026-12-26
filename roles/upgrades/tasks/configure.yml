@@ -1,0 +1,40 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+- name: Install unattended-upgrades
+  ansible.builtin.apt:
+    name: "{{ __upgrades_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# apt-config parses the new file before it replaces the old one, so a syntax
+# error fails the run instead of every later apt command.
+- name: Write the unattended-upgrades settings
+  ansible.builtin.template:
+    src: unattended-upgrades.j2
+    dest: "{{ __upgrades_config_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: apt-config --config-file %s dump
+
+- name: Turn the daily refresh and upgrade on or off
+  ansible.builtin.template:
+    src: auto-upgrades.j2
+    dest: "{{ __upgrades_periodic_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: apt-config --config-file %s dump
+
+# The timers run apt's periodic job, which reads the settings above and does
+# nothing when they are off; they are enabled either way, as the package
+# ships them.
+- name: Start apt's daily timers and enable them at boot
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop: "{{ __upgrades_timers }}"

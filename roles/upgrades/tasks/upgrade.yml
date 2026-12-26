@@ -1,0 +1,12 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# Without aptitude on the host this is `apt-get upgrade --with-new-pkgs`:
+# packages are upgraded and new dependencies installed, none is removed, and
+# an upgrade that would need a removal is held back for a run by hand.
+- name: Install the pending upgrades
+  ansible.builtin.apt:
+    upgrade: safe
+    update_cache: true
+    cache_valid_time: 3600

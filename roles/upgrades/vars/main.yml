@@ -1,0 +1,27 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# The releases the role is tested on, by distribution and codename.
+__upgrades_supported_releases:
+  Debian:
+    - trixie
+  Ubuntu:
+    - noble
+    - resolute
+
+__upgrades_packages:
+  - unattended-upgrades
+
+# apt reads the files in /etc/apt/apt.conf.d in lexical order, so this one
+# comes after the package's own 50unattended-upgrades, which the role leaves
+# as the package ships it, and overrides it.
+__upgrades_config_file: /etc/apt/apt.conf.d/52unattended-upgrades-ansible
+__upgrades_periodic_file: /etc/apt/apt.conf.d/20auto-upgrades
+
+# apt-daily.timer refreshes the package lists and apt-daily-upgrade.timer
+# runs unattended-upgrade. unattended-upgrades.service only finishes an
+# upgrade that a shutdown interrupts.
+__upgrades_timers:
+  - apt-daily.timer
+  - apt-daily-upgrade.timer
