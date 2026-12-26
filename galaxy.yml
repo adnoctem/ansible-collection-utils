@@ -1,30 +1,46 @@
 ---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
 namespace: adnoctem
 name: utils
-version: 0.0.1
+# Set by scripts/release-create.sh when a release is prepared.
+version: 0.1.0
 readme: README.md
 authors:
-  - Maximilian Gindorfer <info@mvprowess.com>
-description: Ansible collection for system utilities
-license_file: "LICENSE"
+  - Ad Noctem Collective
+  - MVProwess <info@mvprowess.com>
+description: Ansible roles that set kernel parameters, keep packages upgraded and manage administrator accounts on Debian and Ubuntu servers
+license:
+  - MIT
 tags:
-  - ubuntu
-  - server
-  - setup
-  - configuration
-  - hardening
   - sysctl
-  - deps
   - upgrades
+  - users
+  - linux
 dependencies: {}
 repository: https://github.com/adnoctem/ansible-collection-utils
-documentation: https://github.com/adnoctem/ansible-collection-utils
-homepage: https://github.com/adnoctem
+documentation: https://github.com/adnoctem/ansible-collection-utils/blob/main/docs/USAGE.md
+homepage: https://github.com/adnoctem/ansible-collection-utils
 issues: https://github.com/adnoctem/ansible-collection-utils/issues
+# The archive holds the roles, the metadata and the documents a user reads;
+# everything that only develops or tests the collection stays out.
 build_ignore:
-  - .gitignore
-  - LICENSE
-  - Makefile
-  - AUTHORS
-  - .vscode
+  - .cache
   - .github
+  - .gitignore
+  - .pre-commit-config.yaml
+  - .releaserc
+  - .venv
+  - AGENTS.md
+  - Makefile
+  - dist
+  - docs/AGENTS.md
+  - docs/CONTRIBUTING.md
+  - docs/TODO.md
+  - extensions
+  - pyproject.toml
+  - scripts
+  - secrets
+  - tests
+  - uv.lock
