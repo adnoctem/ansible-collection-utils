@@ -253,7 +253,7 @@ test-runner:
 		echo -e "\e[36mApplying $${playbook##*/} a second time..\e[0m"; \
 		output=$$("$${uv_run[@]}" ansible-playbook --inventory localhost, "$$playbook") || { echo "$$output"; exit 1; }; \
 		echo "$$output"; \
-		grep -Eq 'localhost +: ok=[0-9]+ +changed=0 ' <<<"$$output" || { echo -e "\e[31m$${playbook##*/} changed the machine a second time.\e[0m" >&2; exit 1; }; \
+		! grep -Eq ': ok=[0-9]+ +changed=[1-9]' <<<"$$output" || { echo -e "\e[31m$${playbook##*/} changed the machine a second time.\e[0m" >&2; exit 1; }; \
 	done; \
 	echo -e "\e[32mThe playbooks in tests/runner/ passed and changed nothing the second time.\e[0m"
 endif
