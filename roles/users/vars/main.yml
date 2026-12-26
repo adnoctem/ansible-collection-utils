@@ -1,0 +1,52 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# The releases the role is tested on, by distribution and codename.
+__users_supported_releases:
+  Debian:
+    - trixie
+  Ubuntu:
+    - noble
+    - resolute
+
+# Debian's and Ubuntu's /etc/sudoers lets this group run every command as
+# root after the member's own password.
+__users_sudo_group: sudo
+__users_sudoers_file: /etc/sudoers.d/90-ansible-users
+
+# What useradd(8) accepts on Debian without --badname, at most 32 characters.
+__users_name_pattern: ^[a-z_][a-z0-9_-]{0,30}[a-z0-9_$-]?$
+
+# The public key types OpenSSH accepts. A key line may carry options before
+# its type, which the role does not interpret.
+__users_key_types:
+  - ssh-ed25519
+  - ssh-rsa
+  - ecdsa-sha2-nistp256
+  - ecdsa-sha2-nistp384
+  - ecdsa-sha2-nistp521
+  - sk-ssh-ed25519@openssh.com
+  - sk-ecdsa-sha2-nistp256@openssh.com
+__users_key_pattern: (^|\s)({{ __users_key_types | map('regex_escape') | join('|') }})\s+[A-Za-z0-9+/]+={0,3}(\s|$)
+
+# The fields users_accounts entries may leave out are read with defaults
+# here, because the argument specification checks the entries but does not
+# fill them in.
+__users_names: "{{ users_accounts | map(attribute='name') | list }}"
+__users_bad_names: "{{ __users_names | reject('match', __users_name_pattern) | list }}"
+__users_present: >-
+  {{ users_accounts | rejectattr('state', 'defined') | list
+  + users_accounts | selectattr('state', 'defined') | selectattr('state', 'eq', 'present') | list }}
+__users_absent: "{{ users_accounts | selectattr('state', 'defined') | selectattr('state', 'eq', 'absent') | list }}"
+__users_sudo_accounts: "{{ __users_present | selectattr('sudo', 'defined') | selectattr('sudo') | list }}"
+__users_no_sudo_accounts: >-
+  {{ __users_present | rejectattr('name', 'in', __users_sudo_accounts | map(attribute='name') | list) | list }}
+
+# root, and the account Ansible logs in with: sudo records it in SUDO_USER
+# for a become run, and ansible_user names it otherwise.
+__users_protected: >-
+  {{ (['root', ansible_facts['env']['SUDO_USER'] | default(''), ansible_user | default('')] | select | unique | list) }}
+
+# The accounts whose keys the role writes.
+__users_with_keys: "{{ __users_present | selectattr('ssh_authorized_keys', 'defined') | list }}"

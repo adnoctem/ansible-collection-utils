@@ -1,0 +1,6 @@
+# {{ ansible_managed }}
+# Written by the adnoctem.utils.users role: the accounts with sudo set run
+# commands as root without their password.
+{% for account in __users_sudo_accounts %}
+{{ account['name'] }} ALL=(ALL:ALL) NOPASSWD: ALL
+{% endfor %}

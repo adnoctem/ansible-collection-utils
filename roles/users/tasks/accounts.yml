@@ -1,0 +1,59 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# Groups are appended, so memberships other roles grant, such as docker, are
+# kept; sudo is handled in sudo.yml. Without a hash the password is locked.
+- name: Create and change the accounts
+  ansible.builtin.user:
+    name: "{{ item['name'] }}"
+    comment: "{{ item['comment'] | default('') }}"
+    shell: "{{ item['shell'] | default('/bin/bash') }}"
+    groups: "{{ item['groups'] | default([]) }}"
+    append: true
+    create_home: true
+    password: "{{ item['password_hash'] | default('!') }}"
+    update_password: always
+    state: present
+  loop: "{{ __users_present }}"
+  loop_control:
+    label: "{{ item['name'] }}"
+  no_log: "{{ item['password_hash'] is defined }}"
+
+# The home directory and primary group as the system has them, also for an
+# account that existed before.
+- name: Read the account database
+  ansible.builtin.getent:
+    database: passwd
+  when: __users_with_keys | length > 0
+
+- name: Create the SSH directories
+  ansible.builtin.file:
+    path: "{{ ansible_facts['getent_passwd'][item['name']][4] }}/.ssh"
+    state: directory
+    owner: "{{ item['name'] }}"
+    group: "{{ ansible_facts['getent_passwd'][item['name']][2] }}"
+    mode: "0700"
+  loop: "{{ __users_with_keys }}"
+  loop_control:
+    label: "{{ item['name'] }}"
+
+- name: Write the authorized SSH keys
+  ansible.builtin.template:
+    src: authorized_keys.j2
+    dest: "{{ ansible_facts['getent_passwd'][item['name']][4] }}/.ssh/authorized_keys"
+    owner: "{{ item['name'] }}"
+    group: "{{ ansible_facts['getent_passwd'][item['name']][2] }}"
+    mode: "0600"
+  loop: "{{ __users_with_keys }}"
+  loop_control:
+    label: "{{ item['name'] }}"
+
+- name: Remove the accounts
+  ansible.builtin.user:
+    name: "{{ item['name'] }}"
+    state: absent
+    remove: "{{ users_remove_home }}"
+  loop: "{{ __users_absent }}"
+  loop_control:
+    label: "{{ item['name'] }}"

@@ -1,0 +1,156 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+- name: Verify
+  hosts: molecule
+  gather_facts: true
+  tasks:
+    - name: Read the account and group databases
+      ansible.builtin.getent:
+        database: "{{ item }}"
+      loop: [passwd, group, shadow]
+
+    - name: Check the accounts, their shells, groups and passwords
+      ansible.builtin.assert:
+        that:
+          - "'molecule-gone' not in __verify_passwd"
+          - __verify_passwd['molecule-admin'][3] == 'Molecule Administrator'
+          - __verify_passwd['molecule-admin'][5] == '/bin/bash'
+          - __verify_passwd['molecule-deploy'][5] == '/bin/sh'
+          - "'molecule-admin' in __verify_group['sudo'][2] | split(',')"
+          - "'molecule-legacy' not in __verify_group['sudo'][2] | split(',')"
+          - "'molecule-admin' in __verify_group['adm'][2] | split(',')"
+          - "'molecule-legacy' in __verify_group['molecule-other'][2] | split(',')"
+          - __verify_shadow['molecule-admin'][0] == '!'
+          - __verify_shadow['molecule-deploy'][0] is match('^\\$6\\$moleculesalt\\$')
+        quiet: true
+      vars:
+        __verify_passwd: "{{ ansible_facts['getent_passwd'] }}"
+        __verify_group: "{{ ansible_facts['getent_group'] }}"
+        __verify_shadow: "{{ ansible_facts['getent_shadow'] }}"
+
+    - name: Read the SSH directories and key files
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /home/molecule-admin/.ssh
+        - /home/molecule-admin/.ssh/authorized_keys
+        - /home/molecule-deploy/.ssh/authorized_keys
+      register: __verify_ssh
+
+    - name: Check that only the accounts may read their keys
+      ansible.builtin.assert:
+        that:
+          - __verify_ssh.results[0].stat.mode == '0700'
+          - __verify_ssh.results[0].stat.pw_name == 'molecule-admin'
+          - __verify_ssh.results[1].stat.mode == '0600'
+          - __verify_ssh.results[1].stat.pw_name == 'molecule-admin'
+          - __verify_ssh.results[2].stat.mode == '0600'
+          - __verify_ssh.results[2].stat.pw_name == 'molecule-deploy'
+        quiet: true
+
+    - name: Read the key files
+      ansible.builtin.slurp:
+        src: "{{ item }}"
+      loop:
+        - /home/molecule-admin/.ssh/authorized_keys
+        - /home/molecule-deploy/.ssh/authorized_keys
+      register: __verify_keys
+
+    - name: Check that the key files hold exactly the listed keys
+      ansible.builtin.assert:
+        that:
+          - __verify_admin_keys == ['ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAbR9FpbihlQnvNEgKh5x0Y80mSuLquvUOSA6Njx+Kld molecule-admin@example.com']
+          - __verify_deploy_keys == []
+        quiet: true
+      vars:
+        __verify_admin_keys: "{{ (__verify_keys.results[0].content | b64decode).splitlines() | reject('match', '^#') | list }}"
+        __verify_deploy_keys: "{{ (__verify_keys.results[1].content | b64decode).splitlines() | reject('match', '^#') | list }}"
+
+    - name: Ask sudo what the accounts may run
+      ansible.builtin.command:
+        cmd: sudo --list --other-user={{ item }}
+      loop: [molecule-admin, molecule-legacy]
+      register: __verify_sudo
+      changed_when: false
+
+    - name: Check that the administrator runs everything without a password and the former one nothing
+      ansible.builtin.assert:
+        that:
+          - __verify_sudo.results[0].stdout is search('NOPASSWD:\s*ALL')
+          - __verify_sudo.results[1].stdout is search('not allowed to run sudo')
+        quiet: true
+
+    - name: Run a command as root through sudo as the administrator, without a password
+      ansible.builtin.command:
+        cmd: sudo --non-interactive --user=molecule-admin sudo --non-interactive true
+      changed_when: false
+
+    - name: Apply the role so that it would remove root
+      block:
+        - name: Apply the role with root marked absent
+          ansible.builtin.include_role:
+            name: adnoctem.utils.users
+          vars:
+            users_accounts:
+              - name: root
+                state: absent
+
+        - name: Fail because the role accepted removing root
+          ansible.builtin.fail:
+            msg: The role ran with root marked absent.
+      rescue:
+        - name: Check that the role stopped at the lockout check
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task['name'] == 'Stop if the role would lock out root or the connecting account'
+            quiet: true
+
+    - name: Apply the role with a private key where a public key belongs
+      block:
+        - name: Apply the role with a key that is not a public key line
+          ansible.builtin.include_role:
+            name: adnoctem.utils.users
+          vars:
+            users_accounts:
+              - name: molecule-admin
+                sudo: true
+                ssh_authorized_keys:
+                  - "-----BEGIN OPENSSH PRIVATE KEY----- molecule"
+
+        - name: Fail because the role accepted the key
+          ansible.builtin.fail:
+            msg: The role ran with a key that is not a public key.
+      rescue:
+        - name: Read the administrator's keys after the failed run
+          ansible.builtin.slurp:
+            src: /home/molecule-admin/.ssh/authorized_keys
+          register: __verify_admin_keys_after
+
+        - name: Check that the role stopped and kept the keys
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task['name'] == 'Stop if an SSH key is not a single OpenSSH public key line'
+              - __verify_admin_keys_after.content == __verify_keys.results[0].content
+            quiet: true
+
+    - name: Apply the role with sudo but no way to use it
+      block:
+        - name: Apply the role with a sudo account without a password
+          ansible.builtin.include_role:
+            name: adnoctem.utils.users
+          vars:
+            users_accounts:
+              - name: molecule-admin
+                sudo: true
+
+        - name: Fail because the role accepted the account
+          ansible.builtin.fail:
+            msg: The role granted sudo that cannot be used.
+      rescue:
+        - name: Check that the role stopped at the sudo check
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task['name'] == 'Stop if an account with sudo could not use it'
+            quiet: true

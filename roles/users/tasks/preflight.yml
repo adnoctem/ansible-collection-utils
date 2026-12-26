@@ -1,0 +1,97 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+- name: Stop unless the host runs a supported release with systemd
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['service_mgr'] == 'systemd'
+      - ansible_facts['distribution_release'] in __users_supported_releases.get(ansible_facts['distribution'], [])
+    fail_msg: >-
+      The users role supports Debian 13 (trixie) and Ubuntu 24.04 (noble) and 26.04 (resolute) with systemd. This
+      host runs {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}
+      ({{ ansible_facts['distribution_release'] }}) with {{ ansible_facts['service_mgr'] }}.
+    quiet: true
+
+- name: Stop if an account name is invalid or listed twice
+  ansible.builtin.assert:
+    that:
+      - __users_bad_names | length == 0
+      - __users_names | length == __users_names | unique | length
+    fail_msg: >-
+      users_accounts must name every account once, each a lowercase login name of at most 32 characters. Names:
+      {{ __users_names | join(', ') }}.
+    quiet: true
+
+# Removing either, replacing the keys of the account Ansible logs in with by
+# none, or taking its sudo would cut off the next run.
+- name: Stop if the role would lock out root or the connecting account
+  ansible.builtin.assert:
+    that:
+      - __users_protected | intersect(__users_removed) | length == 0
+      - __users_protected | intersect(__users_emptied) | length == 0
+      - __users_protected | difference(['root']) | intersect(__users_no_sudo_accounts | map(attribute='name')) | length == 0
+    fail_msg: >-
+      The role does not remove, take the SSH keys of or take sudo from root or the account Ansible is connected
+      through ({{ __users_protected | join(', ') }}).
+    quiet: true
+  vars:
+    __users_removed: "{{ users_accounts | selectattr('state', 'defined') | selectattr('state', 'eq', 'absent') | map(attribute='name') | list }}"
+    __users_emptied: >-
+      {{ users_accounts | selectattr('ssh_authorized_keys', 'defined') | selectattr('ssh_authorized_keys', 'eq', [])
+      | map(attribute='name') | list }}
+
+- name: Stop if an SSH key is not a single OpenSSH public key line
+  ansible.builtin.assert:
+    that:
+      - item is match('^[^\n]+$')
+      - item is search(__users_key_pattern)
+      - item is not search('PRIVATE KEY')
+    fail_msg: >-
+      An entry in ssh_authorized_keys is not a single OpenSSH public key line, such as 'ssh-ed25519 AAAA... comment'.
+    quiet: true
+  loop: "{{ users_accounts | selectattr('ssh_authorized_keys', 'defined') | map(attribute='ssh_authorized_keys') | flatten }}"
+  loop_control:
+    label: "{{ item | truncate(40) }}"
+
+- name: Stop if a password hash is not a crypt(5) hash
+  ansible.builtin.assert:
+    that:
+      - item['password_hash'] is match('^\$[a-z0-9]+\$[^:\s]+$')
+    fail_msg: >-
+      The password_hash of '{{ item['name'] }}' is not a crypt(5) hash such as one mkpasswd prints. Pass a hash, never
+      the password itself.
+    quiet: true
+  loop: "{{ users_accounts | selectattr('password_hash', 'defined') | list }}"
+  loop_control:
+    label: "{{ item['name'] }}"
+  no_log: true
+
+- name: Stop if an account with sudo could not use it
+  ansible.builtin.assert:
+    that:
+      - users_sudo_passwordless or __users_sudo_without_password | length == 0
+    fail_msg: >-
+      Accounts with sudo but without a password_hash cannot enter a password for sudo:
+      {{ __users_sudo_without_password | join(', ') }}. Give them a password_hash or set users_sudo_passwordless.
+    quiet: true
+  vars:
+    __users_sudo_without_password: >-
+      {{ __users_sudo_accounts | rejectattr('password_hash', 'defined') | map(attribute='name') | list }}
+
+- name: Read the group database
+  ansible.builtin.getent:
+    database: group
+
+- name: Stop if a group to add an account to does not exist
+  ansible.builtin.assert:
+    that:
+      - __users_missing_groups | length == 0
+    fail_msg: >-
+      users_accounts names groups that do not exist on this host: {{ __users_missing_groups | join(', ') }}. The role
+      creates no groups.
+    quiet: true
+  vars:
+    __users_missing_groups: >-
+      {{ __users_present | selectattr('groups', 'defined') | map(attribute='groups') | flatten | unique
+      | difference(ansible_facts['getent_group'].keys()) }}

@@ -1,0 +1,81 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+argument_specs:
+  main:
+    short_description: Manage local accounts with their SSH keys and sudo rights
+    description:
+      - Creates, changes and removes the local accounts listed in O(users_accounts), writes their SSH keys and adds
+        them to or removes them from the C(sudo) group.
+      - Accounts that are not listed are left alone. The role never removes or locks out root or the account Ansible
+        is connected through, and stops before its first change when asked to.
+      - Supports Debian 13 and Ubuntu 24.04 and 26.04 with systemd, and stops with a message on any other system.
+    author:
+      - Ad Noctem Collective
+    options:
+      users_accounts:
+        type: list
+        elements: dict
+        default: []
+        description:
+          - The accounts the role manages.
+        options:
+          name:
+            type: str
+            required: true
+            description:
+              - The login name, lowercase, as useradd accepts it.
+          state:
+            type: str
+            choices: [present, absent]
+            default: present
+            description:
+              - V(absent) removes the account; its home directory stays unless O(users_remove_home) is set.
+          comment:
+            type: str
+            default: ""
+            description:
+              - The account's full name or description, the GECOS field.
+          shell:
+            type: str
+            default: /bin/bash
+            description:
+              - The login shell.
+          groups:
+            type: list
+            elements: str
+            default: []
+            description:
+              - Existing groups the account is added to. Groups the account is in already, such as C(docker), are kept.
+          sudo:
+            type: bool
+            default: false
+            description:
+              - Add the account to the C(sudo) group, which may run every command as root. V(false) removes it from
+                the group.
+          ssh_authorized_keys:
+            type: list
+            elements: str
+            description:
+              - The public keys that may log in as the account, one OpenSSH public key line each.
+              - The role then owns C(~/.ssh/authorized_keys) and replaces keys added by hand. An empty list removes
+                every key. When the option is left out, the file is not touched.
+          password_hash:
+            type: str
+            description:
+              - The account's password as a crypt(5) hash, such as one from C(mkpasswd --method=yescrypt). It is a
+                secret and never logged.
+              - When left out, the password is locked, so the account logs in with its SSH keys only.
+      users_sudo_passwordless:
+        type: bool
+        default: false
+        description:
+          - Let the accounts with O(users_accounts[].sudo) run commands as root without a password, through
+            /etc/sudoers.d/90-ansible-users. Without it, such an account needs O(users_accounts[].password_hash), and
+            the role stops if one has none.
+      users_remove_home:
+        type: bool
+        default: false
+        description:
+          - Remove the home directory and mail spool of an account with O(users_accounts[].state=absent).

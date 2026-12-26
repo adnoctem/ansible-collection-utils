@@ -1,0 +1,11 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# Every variable is described in meta/argument_specs.yml, which Ansible checks
+# before the role runs; `ansible-doc --type role adnoctem.utils.users` prints
+# it.
+
+users_accounts: []
+users_sudo_passwordless: false
+users_remove_home: false

@@ -1,0 +1,51 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+- name: Add the accounts with sudo to the sudo group
+  ansible.builtin.user:
+    name: "{{ item['name'] }}"
+    groups: "{{ __users_sudo_group }}"
+    append: true
+  loop: "{{ __users_sudo_accounts }}"
+  loop_control:
+    label: "{{ item['name'] }}"
+
+- name: Read the members of the sudo group
+  ansible.builtin.getent:
+    database: group
+    key: "{{ __users_sudo_group }}"
+
+# The user module can only replace the whole group list to drop one group,
+# which would also drop memberships the role does not manage.
+- name: Remove the accounts without sudo from the sudo group
+  ansible.builtin.command:
+    argv:
+      - gpasswd
+      - --delete
+      - "{{ item }}"
+      - "{{ __users_sudo_group }}"
+  loop: "{{ __users_no_sudo_accounts | map(attribute='name') | intersect(__users_sudo_members) }}"
+  changed_when: true
+  vars:
+    __users_sudo_members: "{{ ansible_facts['getent_group'][__users_sudo_group][2] | split(',') | select | list }}"
+
+# visudo checks the file before it replaces the old one: a broken file in
+# /etc/sudoers.d stops sudo from working at all.
+- name: Write the passwordless sudo rule
+  ansible.builtin.template:
+    src: sudoers.j2
+    dest: "{{ __users_sudoers_file }}"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo --check --file=%s
+  when:
+    - users_sudo_passwordless
+    - __users_sudo_accounts | length > 0
+
+- name: Remove the passwordless sudo rule when it grants nothing
+  ansible.builtin.file:
+    path: "{{ __users_sudoers_file }}"
+    state: absent
+  when: not users_sudo_passwordless or __users_sudo_accounts | length == 0

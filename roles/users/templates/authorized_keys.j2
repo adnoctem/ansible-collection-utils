@@ -1,0 +1,4 @@
+# {{ ansible_managed }}
+{% for key in item['ssh_authorized_keys'] %}
+{{ key }}
+{% endfor %}

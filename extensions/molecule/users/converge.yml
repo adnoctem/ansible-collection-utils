@@ -1,0 +1,31 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+# The key and the hash are synthetic: the private key was discarded when the
+# key was made, and the hash is of the password 'molecule-test-only'.
+- name: Converge
+  hosts: molecule
+  gather_facts: true
+  become: true
+  tasks:
+    - name: Apply the users role
+      ansible.builtin.include_role:
+        name: adnoctem.utils.users
+      vars:
+        users_sudo_passwordless: true
+        users_accounts:
+          - name: molecule-admin
+            comment: Molecule Administrator
+            groups: [adm]
+            sudo: true
+            ssh_authorized_keys:
+              - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAbR9FpbihlQnvNEgKh5x0Y80mSuLquvUOSA6Njx+Kld molecule-admin@example.com
+          - name: molecule-deploy
+            shell: /bin/sh
+            ssh_authorized_keys: []
+            password_hash: $6$moleculesalt$0h2NOIUYm.3nFdwilF1tBLLsLYE9OZKJsKBbz/m476289Os0GaX2ISozgEFN7iWQQHm4ADo6v5bTDGctb6.QB/ # gitleaks:allow
+          - name: molecule-legacy
+            sudo: false
+          - name: molecule-gone
+            state: absent

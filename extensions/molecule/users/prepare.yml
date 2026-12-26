@@ -1,0 +1,28 @@
+---
+# Copyright Ad Noctem Collective
+# SPDX-License-Identifier: MIT
+
+- name: Wait for the test systems to boot
+  ansible.builtin.import_playbook: ../resources/prepare.yml
+
+# Accounts that exist before the role runs: one in the sudo group that loses
+# it, one that is removed, and a group membership the role has to keep.
+- name: Create accounts as they were before the role
+  hosts: molecule
+  gather_facts: false
+  tasks:
+    - name: Create the group another role would have granted
+      ansible.builtin.group:
+        name: molecule-other
+        state: present
+
+    - name: Create the accounts
+      ansible.builtin.user:
+        name: "{{ item.name }}"
+        groups: "{{ item.groups }}"
+        shell: /bin/bash
+      loop:
+        - name: molecule-legacy
+          groups: [sudo, molecule-other]
+        - name: molecule-gone
+          groups: []
