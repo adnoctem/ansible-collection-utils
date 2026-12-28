@@ -39,8 +39,10 @@ there is only one family beyond the stage files that call apt.
 
 ## `sysctl`
 
-Writes `sysctl_parameters` into one file, `/etc/sysctl.d/90-ansible.conf` by default, which `systemd-sysctl` applies at every boot.
+Writes `sysctl_parameters` into one file, `/etc/sysctl.d/99-zz-ansible.conf` by default, which `systemd-sysctl` applies at every boot.
 
+- **Read last.** Files are read in lexical order, and a later one overrides an earlier one. The name sorts after `99-sysctl.conf`, through which
+  Ubuntu 24.04 reads `/etc/sysctl.conf`, so the role's values also hold after a restart.
 - **Checked first.** Every parameter is looked up under `/proc/sys` before the file is written. A parameter the running kernel does not have would
   be skipped with an error at every boot, so the role stops and names it instead.
 - **Applied when different.** The role reads the running values with `sysctl --values` and loads the file with `sysctl --load` only when one

@@ -97,12 +97,12 @@ List the parameters with their values. A parameter that takes several values tak
           net.ipv4.tcp_rmem: 4096 131072 6291456
 ```
 
-The role writes them to `/etc/sysctl.d/90-ansible.conf` and applies the ones whose running value differs. Check a value with
+The role writes them to `/etc/sysctl.d/99-zz-ansible.conf` and applies the ones whose running value differs. Check a value with
 `sysctl vm.swappiness`. The role owns its file: give the complete set of parameters, because one removed from the dictionary is removed from the
 file. It keeps its running value until the next boot, when the kernel's default applies again.
 
-Several plays can each keep their own file by setting `sysctl_file`, such as `91-database.conf`. Files are read in lexical order, and a later one
-overrides an earlier one.
+Several plays can each keep their own file by setting `sysctl_file`, such as `99-zz-database.conf`. Files are read in lexical order, and a later one
+overrides an earlier one. Keep the `99-zz-` prefix: with a lower one, a value in `/etc/sysctl.conf` or another `99-` file can win at the next boot.
 
 ### Turn on unattended upgrades
 

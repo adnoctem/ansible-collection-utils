@@ -24,10 +24,11 @@ argument_specs:
           - With an empty dictionary the role removes the file.
       sysctl_file:
         type: str
-        default: 90-ansible.conf
+        default: 99-zz-ansible.conf
         description:
           - The name of the file in /etc/sysctl.d. Files are read in lexical order and a later one overrides an earlier
-            one, so the default C(90-) prefix overrides the distribution's own files, which start with lower numbers.
+            one. The default C(99-zz-) prefix sorts after the distribution's own files, including C(99-sysctl.conf),
+            through which Ubuntu 24.04 reads /etc/sysctl.conf.
           - It must end in C(.conf) and contain no directory.
       sysctl_apply:
         type: bool

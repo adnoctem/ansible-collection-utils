@@ -7,5 +7,5 @@
 # prints it.
 
 sysctl_parameters: {}
-sysctl_file: 90-ansible.conf
+sysctl_file: 99-zz-ansible.conf
 sysctl_apply: true

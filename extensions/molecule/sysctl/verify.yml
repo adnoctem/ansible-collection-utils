@@ -8,7 +8,7 @@
   tasks:
     - name: Read the parameter file
       ansible.builtin.slurp:
-        src: /etc/sysctl.d/90-ansible.conf
+        src: /etc/sysctl.d/99-zz-ansible.conf
       register: __verify_file
 
     - name: Read the running values
@@ -50,7 +50,7 @@
       rescue:
         - name: Read the parameter file after the failed run
           ansible.builtin.slurp:
-            src: /etc/sysctl.d/90-ansible.conf
+            src: /etc/sysctl.d/99-zz-ansible.conf
           register: __verify_file_after
 
         - name: Read the forwarding setting after the failed run
